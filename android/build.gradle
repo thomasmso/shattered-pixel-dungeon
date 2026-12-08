@@ -43,10 +43,8 @@ android {
             if (!project.hasProperty('applovinPackageName')) applicationIdSuffix ".indev"
             versionNameSuffix '-INDEV'
             //test ad units, and the devices that always get test ads
-            buildConfigField "String", "APPLOVIN_LAUNCH_AD_UNIT_ID",
-                    maxProperty('applovinDebugLaunchAdUnitId', 'YOUR_DEBUG_LAUNCH_AD_UNIT_ID')
-            buildConfigField "String", "APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID",
-                    maxProperty('applovinDebugBetweenFloorsAdUnitId', 'YOUR_DEBUG_BETWEEN_FLOORS_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_INTERSTITIAL_AD_UNIT_ID",
+                    maxProperty('applovinDebugInterstitialAdUnitId', 'YOUR_DEBUG_INTERSTITIAL_AD_UNIT_ID')
             buildConfigField "String", "APPLOVIN_TEST_DEVICE_GAIDS", maxProperty('applovinTestDeviceGaids', '')
             dependencies {
                 debugImplementation project(':services:updates:debugUpdates')
@@ -63,10 +61,8 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
-            buildConfigField "String", "APPLOVIN_LAUNCH_AD_UNIT_ID",
-                    maxProperty('applovinLaunchAdUnitId', 'YOUR_LAUNCH_AD_UNIT_ID')
-            buildConfigField "String", "APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID",
-                    maxProperty('applovinBetweenFloorsAdUnitId', 'YOUR_BETWEEN_FLOORS_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_INTERSTITIAL_AD_UNIT_ID",
+                    maxProperty('applovinInterstitialAdUnitId', 'YOUR_INTERSTITIAL_AD_UNIT_ID')
             buildConfigField "String", "APPLOVIN_TEST_DEVICE_GAIDS", '""'
 
             dependencies {

@@ -27,10 +27,10 @@ public abstract class AdsService {
 		LAUNCH, BETWEEN_FLOORS
 	}
 
-	//whether an interstitial for this placement is loaded and can be shown now
-	public abstract boolean isReady(Placement placement);
+	//whether the interstitial is loaded and can be shown now
+	public abstract boolean isReady();
 
-	//shows the placement's loaded interstitial; may be called from any thread
+	//shows the loaded interstitial for this placement; may be called from any thread
 	public abstract void show(Placement placement);
 
 }

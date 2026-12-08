@@ -40,21 +40,21 @@ import com.shatteredpixel.shatteredpixeldungeon.services.ads.Ads;
 import com.shatteredpixel.shatteredpixeldungeon.services.ads.AdsService;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-//AppLovin MAX interstitials; Ads in core decides when they are shown
-public class AndroidAds extends AdsService {
+//an AppLovin MAX interstitial, on one ad unit for every placement; Ads in core decides when it is shown
+public class AndroidAds extends AdsService implements MaxAdListener {
 
 	private static final int MAX_RETRY_EXPONENT = 6;
 
 	//the application context, not the launcher, since Ads.service outlives a recreated launcher
 	private final Context context;
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	private Interstitial launch;
-	private Interstitial betweenFloors;
-	private boolean betweenFloorsStarted;
+	private MaxInterstitialAd interstitial;
+	private int retryAttempt;
+	private volatile boolean ready;
 
 	public AndroidAds(Context context) {
 		this.context = context.getApplicationContext();
@@ -75,18 +75,15 @@ public class AndroidAds extends AdsService {
 		AppLovinSdkInitializationConfiguration.Builder config = AppLovinSdkInitializationConfiguration
 				.builder(BuildConfig.APPLOVIN_SDK_KEY)
 				.setMediationProvider(AppLovinMediationProvider.MAX)
-				.setAdUnitIds(Arrays.asList(BuildConfig.APPLOVIN_LAUNCH_AD_UNIT_ID,
-						BuildConfig.APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID));
+				.setAdUnitIds(Collections.singletonList(BuildConfig.APPLOVIN_INTERSTITIAL_AD_UNIT_ID));
 		if (BuildConfig.DEBUG) {
 			config.setTestDeviceAdvertisingIds(testDevices());
 		}
 
 		sdk.initialize(config.build(), sdkConfig -> {
-			launch = new Interstitial(BuildConfig.APPLOVIN_LAUNCH_AD_UNIT_ID, "launch", true);
-			betweenFloors = new Interstitial(BuildConfig.APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID, "between_floors", false);
-			//MAX drops a second load of the same ad unit while one is in progress, and the
-			// placements may share a unit, so the between-floors ad waits for the launch ad
-			launch.load();
+			interstitial = new MaxInterstitialAd(BuildConfig.APPLOVIN_INTERSTITIAL_AD_UNIT_ID);
+			interstitial.setListener(this);
+			interstitial.loadAd();
 			if (BuildConfig.DEBUG && showDebugger) {
 				sdk.showMediationDebugger();
 			}
@@ -101,110 +98,58 @@ public class AndroidAds extends AdsService {
 		return ids;
 	}
 
-	//the launch ad has been shown, has failed, or came too late
-	private void launchDone() {
-		if (!betweenFloorsStarted) {
-			betweenFloorsStarted = true;
-			betweenFloors.load();
-		}
-	}
-
-	private Interstitial interstitial(Placement placement) {
-		return placement == Placement.LAUNCH ? launch : betweenFloors;
+	private static String placementName(Placement placement) {
+		return placement == Placement.LAUNCH ? "launch" : "between_floors";
 	}
 
 	@Override
-	public boolean isReady(Placement placement) {
-		Interstitial ad = interstitial(placement);
-		return ad != null && ad.ready;
+	public boolean isReady() {
+		return ready;
 	}
 
 	@Override
 	public void show(Placement placement) {
-		Interstitial ad = interstitial(placement);
-		if (ad == null) return;
-		ad.ready = false;
-		//MAX must be called on the main thread; floors are reached on the game's render thread
-		handler.post(() -> {
-			Activity activity = AndroidLauncher.instance;
-			if (activity != null && !activity.isFinishing() && ad.ad.isReady()) {
-				ad.ad.showAd(ad.placementName, activity);
-			} else if (!ad.once && ad.ad.isReady()) {
-				//no launcher to show it in; keep it for the next floor
-				ad.ready = true;
-			} else {
-				ad.finished();
-			}
-		});
+		if (interstitial == null || !interstitial.isReady()) return;
+		Activity activity = AndroidLauncher.instance;
+		//with no launcher to show it in, the ad stays loaded for the next placement
+		if (activity == null || activity.isFinishing()) return;
+		ready = false;
+		interstitial.showAd(placementName(placement), activity);
 	}
 
-	private class Interstitial implements MaxAdListener {
+	@Override
+	public void onAdLoaded(MaxAd maxAd) {
+		retryAttempt = 0;
+		ready = true;
+		Ads.adLoaded();
+	}
 
-		private final MaxInterstitialAd ad;
-		private final String placementName;
-		//the launch ad is shown at most once, so it is not reloaded after it is shown
-		private final boolean once;
-		private int retryAttempt;
-		volatile boolean ready;
+	@Override
+	public void onAdLoadFailed(String adUnitId, MaxError error) {
+		ready = false;
+		//retry with exponential backoff, up to 64 seconds
+		retryAttempt = Math.min(retryAttempt + 1, MAX_RETRY_EXPONENT);
+		long delayMs = TimeUnit.SECONDS.toMillis(1L << retryAttempt);
+		handler.postDelayed(() -> interstitial.loadAd(), delayMs);
+	}
 
-		Interstitial(String adUnitId, String placementName, boolean once) {
-			this.ad = new MaxInterstitialAd(adUnitId);
-			this.placementName = placementName;
-			this.once = once;
-			ad.setListener(this);
-		}
+	@Override
+	public void onAdDisplayed(MaxAd maxAd) {
+	}
 
-		void load() {
-			ad.loadAd();
-		}
+	@Override
+	public void onAdHidden(MaxAd maxAd) {
+		ready = false;
+		interstitial.loadAd();
+	}
 
-		@Override
-		public void onAdLoaded(MaxAd maxAd) {
-			retryAttempt = 0;
-			ready = true;
-			if (once && !Ads.launchAdLoaded()) {
-				//loaded too late for the launch; the run has started
-				finished();
-			}
-		}
+	@Override
+	public void onAdClicked(MaxAd maxAd) {
+	}
 
-		@Override
-		public void onAdLoadFailed(String adUnitId, MaxError error) {
-			//retry with exponential backoff, up to 64 seconds
-			retryAttempt = Math.min(retryAttempt + 1, MAX_RETRY_EXPONENT);
-			long delayMs = TimeUnit.SECONDS.toMillis(1L << retryAttempt);
-			handler.postDelayed(() -> {
-				if (!once || Ads.onLaunchScreen()) ad.loadAd();
-				else                               finished();
-			}, delayMs);
-		}
-
-		@Override
-		public void onAdDisplayed(MaxAd maxAd) {
-		}
-
-		@Override
-		public void onAdHidden(MaxAd maxAd) {
-			finished();
-		}
-
-		@Override
-		public void onAdClicked(MaxAd maxAd) {
-		}
-
-		@Override
-		public void onAdDisplayFailed(MaxAd maxAd, MaxError error) {
-			finished();
-		}
-
-		private void finished() {
-			ready = false;
-			if (once) {
-				ad.destroy();
-				launchDone();
-			} else {
-				ad.loadAd();
-			}
-		}
+	@Override
+	public void onAdDisplayFailed(MaxAd maxAd, MaxError error) {
+		ready = false;
+		interstitial.loadAd();
 	}
 }

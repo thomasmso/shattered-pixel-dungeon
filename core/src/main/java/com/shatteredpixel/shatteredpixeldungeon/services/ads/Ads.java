@@ -41,6 +41,7 @@ public class Ads {
 
 	private static int floorsSinceAd = 0;
 	private static long lastShown = 0;
+	private static boolean launchDecided = false;
 
 	//the launch ad belongs to the title screens; once a run has started it would interrupt play
 	public static boolean onLaunchScreen(){
@@ -50,13 +51,14 @@ public class Ads {
 				&& (scene == null || scene instanceof WelcomeScene || scene instanceof TitleScene);
 	}
 
-	//called by the platform when the launch interstitial has loaded; false if it was not shown
-	public static synchronized boolean launchAdLoaded(){
-		if (!supportsAds() || !onLaunchScreen() || !service.isReady(AdsService.Placement.LAUNCH)){
-			return false;
+	//called by the platform whenever the interstitial has loaded. The first load is shown at
+	// launch if the player is still on the title screens; otherwise it waits for a floor
+	public static synchronized void adLoaded(){
+		if (launchDecided || !supportsAds()) return;
+		launchDecided = true;
+		if (onLaunchScreen() && service.isReady()){
+			show(AdsService.Placement.LAUNCH);
 		}
-		show(AdsService.Placement.LAUNCH);
-		return true;
 	}
 
 	//called after descending to a floor the hero has not been on before
@@ -65,7 +67,7 @@ public class Ads {
 		floorsSinceAd++;
 		if (floorsSinceAd < FLOORS_PER_AD) return;
 		if (System.currentTimeMillis() - lastShown < MIN_INTERVAL) return;
-		if (service.isReady(AdsService.Placement.BETWEEN_FLOORS)){
+		if (service.isReady()){
 			show(AdsService.Placement.BETWEEN_FLOORS);
 		}
 	}
