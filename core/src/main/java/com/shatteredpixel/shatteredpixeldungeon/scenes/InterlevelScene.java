@@ -42,6 +42,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SpecialRoom;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.services.ads.Ads;
 import com.shatteredpixel.shatteredpixeldungeon.ui.GameLog;
 import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
@@ -108,6 +109,8 @@ public class InterlevelScene extends PixelScene {
 	private static Thread thread;
 	private static Exception error = null;
 	private float waitingTime;
+	//descending to a floor the hero has not been on, where an interstitial may be shown
+	private boolean newFloor;
 
 	public static int lastRegion = -1;
 
@@ -141,6 +144,7 @@ public class InterlevelScene extends PixelScene {
 				} else {
 					if (curTransition != null)  loadingDepth = curTransition.destDepth;
 					else                        loadingDepth = Dungeon.depth;
+					newFloor = Statistics.deepestFloor < loadingDepth;
 					if (Statistics.deepestFloor >= loadingDepth) {
 						fadeTime = FAST_FADE;
 					} else if (loadingDepth == 6 || loadingDepth == 11
@@ -524,6 +528,7 @@ public class InterlevelScene extends PixelScene {
 				KeyEvent.clearListeners(); //removes potential listener for continue
 				thread = null;
 				error = null;
+				if (newFloor) Ads.newFloorReached();
 			}
 			break;
 			

@@ -21,12 +21,16 @@ allprojects {
         appJavaCompatibility = JavaVersion.VERSION_11
 
         appAndroidCompileSDK = 37   //Android 16
-        appAndroidMinSDK = 21       //Android 5.0
+        appAndroidMinSDK = 24       //Android 7.0, the minimum of the AppLovin MAX SDK
         appAndroidTargetSDK = 37    //Android 16
 
         gdxVersion = '1.14.2'
         gdxControllersVersion = '2.2.4'
         robovmVersion = '2.3.26'
+
+        applovinSdkVersion = '13.7.1'
+        applovinGoogleAdapterVersion = '25.5.0.0'
+        googleUmpVersion = '4.0.0'
     }
     version = appVersionName
 

@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+//a Gradle property as a Java string literal for buildConfigField
+def maxProperty(String name, String fallback) {
+    return "\"${project.findProperty(name) ?: fallback}\""
+}
+
 android {
     namespace 'com.shatteredpixel.shatteredpixeldungeon.android'
     compileSdk appAndroidCompileSDK
@@ -14,19 +19,35 @@ android {
 
     defaultConfig {
         manifestPlaceholders = [appName:appName]
-        applicationId appPackageName
+        //MAX ad units only fill for the package they are registered to
+        applicationId project.findProperty('applovinPackageName') ?: appPackageName
 
         versionCode appVersionCode
         versionName appVersionName
 
         minSdkVersion appAndroidMinSDK
         targetSdkVersion appAndroidTargetSDK
+
+        //AppLovin MAX keys, from ~/.gradle/gradle.properties or -P so they stay out of git
+        buildConfigField "String", "APPLOVIN_SDK_KEY", maxProperty('applovinSdkKey', 'YOUR_SDK_KEY')
+        buildConfigField "String", "PRIVACY_POLICY_URL",
+                maxProperty('privacyPolicyUrl', 'https://example.com/privacy')
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix ".indev"
+            if (!project.hasProperty('applovinPackageName')) applicationIdSuffix ".indev"
             versionNameSuffix '-INDEV'
+            //test ad units, and the devices that always get test ads
+            buildConfigField "String", "APPLOVIN_LAUNCH_AD_UNIT_ID",
+                    maxProperty('applovinDebugLaunchAdUnitId', 'YOUR_DEBUG_LAUNCH_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID",
+                    maxProperty('applovinDebugBetweenFloorsAdUnitId', 'YOUR_DEBUG_BETWEEN_FLOORS_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_TEST_DEVICE_GAIDS", maxProperty('applovinTestDeviceGaids', '')
             dependencies {
                 debugImplementation project(':services:updates:debugUpdates')
                 debugImplementation project(':services:news:debugNews')
@@ -41,6 +62,12 @@ android {
             shrinkResources true
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            buildConfigField "String", "APPLOVIN_LAUNCH_AD_UNIT_ID",
+                    maxProperty('applovinLaunchAdUnitId', 'YOUR_LAUNCH_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID",
+                    maxProperty('applovinBetweenFloorsAdUnitId', 'YOUR_BETWEEN_FLOORS_AD_UNIT_ID')
+            buildConfigField "String", "APPLOVIN_TEST_DEVICE_GAIDS", '""'
 
             dependencies {
                 releaseImplementation project(':services:updates:githubUpdates')
@@ -60,6 +87,7 @@ configurations { natives }
 
 dependencies {
     implementation project(':core')
+    implementation project(':services')
 
     implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
     natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
@@ -72,6 +100,11 @@ dependencies {
     natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86"
     natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86_64"
     implementation "com.badlogicgames.gdx-controllers:gdx-controllers-android:$gdxControllersVersion"
+
+    implementation "com.applovin:applovin-sdk:$applovinSdkVersion"
+    implementation "com.applovin.mediation:google-adapter:$applovinGoogleAdapterVersion"
+    //Google's consent SDK, which MAX's consent flow shows in GDPR regions
+    implementation "com.google.android.ump:user-messaging-platform:$googleUmpVersion"
 }
 
 // called every time gradle gets executed, takes the native dependencies of

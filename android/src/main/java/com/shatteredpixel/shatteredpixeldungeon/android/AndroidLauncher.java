@@ -42,6 +42,7 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeType;
 import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.services.ads.Ads;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.NewsImpl;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.UpdateImpl;
@@ -127,6 +128,13 @@ public class AndroidLauncher extends AndroidApplication {
 			// Note that we use a different prefs name on android for legacy purposes,
 			// this is the default prefs filename given to an android app (.xml is automatically added to it)
 			SPDSettings.set(instance.getPreferences("ShatteredPixelDungeon"));
+
+			//debug builds: adb shell am start -n <package>/<launcher> --ez applovin_gdpr true
+			// and --ez applovin_debugger true open the consent flow and the Mediation Debugger
+			AndroidAds ads = new AndroidAds(this);
+			Ads.service = ads;
+			ads.start(getIntent().getBooleanExtra("applovin_gdpr", false),
+					getIntent().getBooleanExtra("applovin_debugger", false));
 
 		} else {
 			instance = this;
