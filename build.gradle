@@ -30,6 +30,7 @@ allprojects {
 
         applovinSdkVersion = '13.7.1'
         applovinGoogleAdapterVersion = '25.5.0.0'
+        applovinUnityAdsAdapterVersion = '4.22.0.0'
         googleUmpVersion = '4.0.0'
     }
     version = appVersionName

@@ -103,6 +103,7 @@ dependencies {
 
     implementation "com.applovin:applovin-sdk:$applovinSdkVersion"
     implementation "com.applovin.mediation:google-adapter:$applovinGoogleAdapterVersion"
+    implementation "com.applovin.mediation:unityads-adapter:$applovinUnityAdsAdapterVersion"
     //Google's consent SDK, which MAX's consent flow shows in GDPR regions
     implementation "com.google.android.ump:user-messaging-platform:$googleUmpVersion"
 }
