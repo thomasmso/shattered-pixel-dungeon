@@ -54,6 +54,7 @@ public class AndroidAds extends AdsService {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private Interstitial launch;
 	private Interstitial betweenFloors;
+	private boolean betweenFloorsStarted;
 
 	public AndroidAds(Context context) {
 		this.context = context.getApplicationContext();
@@ -83,8 +84,9 @@ public class AndroidAds extends AdsService {
 		sdk.initialize(config.build(), sdkConfig -> {
 			launch = new Interstitial(BuildConfig.APPLOVIN_LAUNCH_AD_UNIT_ID, "launch", true);
 			betweenFloors = new Interstitial(BuildConfig.APPLOVIN_BETWEEN_FLOORS_AD_UNIT_ID, "between_floors", false);
+			//MAX drops a second load of the same ad unit while one is in progress, and the
+			// placements may share a unit, so the between-floors ad waits for the launch ad
 			launch.load();
-			betweenFloors.load();
 			if (BuildConfig.DEBUG && showDebugger) {
 				sdk.showMediationDebugger();
 			}
@@ -97,6 +99,14 @@ public class AndroidAds extends AdsService {
 			if (!id.trim().isEmpty()) ids.add(id.trim());
 		}
 		return ids;
+	}
+
+	//the launch ad has been shown, has failed, or came too late
+	private void launchDone() {
+		if (!betweenFloorsStarted) {
+			betweenFloorsStarted = true;
+			betweenFloors.load();
+		}
 	}
 
 	private Interstitial interstitial(Placement placement) {
@@ -154,8 +164,7 @@ public class AndroidAds extends AdsService {
 			ready = true;
 			if (once && !Ads.launchAdLoaded()) {
 				//loaded too late for the launch; the run has started
-				ready = false;
-				ad.destroy();
+				finished();
 			}
 		}
 
@@ -166,6 +175,7 @@ public class AndroidAds extends AdsService {
 			long delayMs = TimeUnit.SECONDS.toMillis(1L << retryAttempt);
 			handler.postDelayed(() -> {
 				if (!once || Ads.onLaunchScreen()) ad.loadAd();
+				else                               finished();
 			}, delayMs);
 		}
 
@@ -189,8 +199,12 @@ public class AndroidAds extends AdsService {
 
 		private void finished() {
 			ready = false;
-			if (once) ad.destroy();
-			else      ad.loadAd();
+			if (once) {
+				ad.destroy();
+				launchDone();
+			} else {
+				ad.loadAd();
+			}
 		}
 	}
 }
